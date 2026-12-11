@@ -42,32 +42,30 @@ jobs:
         working-directory: kathflix
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: kathflix/package-lock.json
 
       - run: npm ci
       - run: npm test
 
   e2e:
     name: Testes E2E
-    if: github.event_name != 'workflow_dispatch' || inputs.suite == 'tudo' || inputs.suite == 'e2e'
+    if: |
+      always() &&
+      (github.event_name != 'workflow_dispatch' ||
+       inputs.suite == 'tudo' ||
+       inputs.suite == 'e2e')
     needs: [unit]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    defaults:
-      run:
-        working-directory: automation
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -76,14 +74,17 @@ jobs:
         run: npm ci
 
       - name: Instalar automação
+        working-directory: automation
         run: yarn install --frozen-lockfile
 
       - name: Instalar navegadores
+        working-directory: automation
         run: npx playwright install --with-deps
 
       - name: Rodar testes E2E
+        working-directory: automation
         run: |
-          if [ "${{ inputs.navegador }}" = "todos" ]; then
+          if [ "${{ inputs.navegador }}" = "todos" ] || [ -z "${{ inputs.navegador }}" ]; then
             npx playwright test
           else
             npx playwright test --project="${{ inputs.navegador }}"
