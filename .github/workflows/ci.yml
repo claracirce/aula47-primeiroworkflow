@@ -3,10 +3,12 @@ name: CI — KathFlix
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
 
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
   workflow_dispatch:
     inputs:
@@ -37,53 +39,69 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.suite == 'tudo' || inputs.suite == 'unitarios'
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: kathflix
-
     steps:
-      - uses: actions/checkout@v5
+      - name: Baixar código
+        uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
-      - run: npm ci
-      - run: npm test
+      - name: Instalar dependências
+        run: |
+          cd kathflix
+          npm ci
+
+      - name: Executar testes unitários
+        run: |
+          cd kathflix
+          npm test
 
   e2e:
     name: Testes E2E
+    needs: [unit]
+
     if: |
       always() &&
-      (github.event_name != 'workflow_dispatch' ||
-       inputs.suite == 'tudo' ||
-       inputs.suite == 'e2e')
-    needs: [unit]
+      (needs.unit.result == 'success' || needs.unit.result == 'skipped') &&
+      (
+        github.event_name != 'workflow_dispatch' ||
+        inputs.suite == 'tudo' ||
+        inputs.suite == 'e2e'
+      )
+
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Baixar código
+        uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
       - name: Instalar KathFlix
-        working-directory: kathflix
-        run: npm ci
+        run: |
+          cd kathflix
+          npm ci
 
       - name: Instalar automação
-        working-directory: automation
-        run: yarn install --frozen-lockfile
-
-      - name: Instalar navegadores
-        working-directory: automation
-        run: npx playwright install --with-deps
-
-      - name: Rodar testes E2E
-        working-directory: automation
         run: |
+          cd Automacao-api
+          yarn install --frozen-lockfile
+
+      - name: Instalar navegadores Playwright
+        run: |
+          cd Automacao-api
+          npx playwright install --with-deps
+
+      - name: Executar testes E2E
+        run: |
+          cd Automacao-api
+
           if [ "${{ inputs.navegador }}" = "todos" ] || [ -z "${{ inputs.navegador }}" ]; then
             npx playwright test
           else
@@ -92,8 +110,9 @@ jobs:
 
       - name: Publicar relatório
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: playwright-report
-          path: automation/playwright-report/
+          path: Automacao-api/playwright-report/
           retention-days: 7
+          if-no-files-found: warn
